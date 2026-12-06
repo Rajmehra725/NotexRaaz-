@@ -1,0 +1,72 @@
+
+name: NoteX Android APK
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build Release APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Extract Project ZIP
+        run: |
+          mkdir -p a
+          ZIP_FILE=$(find . -maxdepth 1 -name "*.zip" | head -n 1)
+
+          if [ -n "$ZIP_FILE" ]; then
+            unzip -q -o "$ZIP_FILE" -d a
+          else
+            cp -a . a/
+          fi
+
+          if [ -d a/NoteX ]; then
+            cp -a a/NoteX/. a/
+            rm -rf a/NoteX
+          fi
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Dependencies
+        run: |
+          cd a
+          npm install --no-audit --no-fund
+
+      - name: Expo Prebuild
+        run: |
+          cd a
+          npx expo prebuild --platform android --no-install
+
+      - name: Build APK
+        run: |
+          cd a/android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: NoteX-APK
+          path: a/android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
